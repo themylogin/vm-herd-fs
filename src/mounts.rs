@@ -142,12 +142,7 @@ impl Registry {
         let dst = std::fs::canonicalize(dst).map_err(|_| not_served())?;
         let mounted = self.mounts.get_mut(&dst).ok_or_else(not_served)?;
         match self.stored.get(&dst) {
-            Some(StoredMount::Pet { .. }) => {
-                return Err(MountError::Failed(format!(
-                    "dst {} is a pet view",
-                    dst.display()
-                )));
-            }
+            Some(StoredMount::Pet { .. }) => self.store(dst.clone(), None)?,
             Some(item) => {
                 invalidate(
                     &mounted.notifier,

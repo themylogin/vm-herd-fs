@@ -53,7 +53,7 @@ On success, the result is `null`.
 
 | Param | Meaning |
 |---|---|
-| `type` | `cattle` or `pet`. A cattle view is described below. A pet view shows `src` at `dst` with `squash` and nothing else: `overlay` and `fallback` must be absent or `null`. A pet comes back after a daemon start, and `umount` refuses it. |
+| `type` | `cattle` or `pet`. A cattle view is described below. A pet view shows `src` at `dst` with `squash` and nothing else: `overlay` and `fallback` must be absent or `null`. A pet comes back after a daemon start until `umount` removes it. |
 | `src` | The host directory. `dst` is a passthrough of it. Each directory in it is a project. |
 | `overlay` | `null`, or the store for IDE directories: `{"src", "directories"}`. Absent means `null`. |
 | `overlay.src` | Holds `<project>/<name>` for each project. Each directory in it is a project too. A project that `src` does not have shows as a read-only directory. |
@@ -98,11 +98,12 @@ to change the host. A `mount` call for a `dst` with another mount at or below it
 | `-32600` | The body is not a JSON-RPC 2.0 request. |
 | `-32601` | The method is not `mount`, `umount`, `mounts`, `bind`, `unbind`, or `binds`. |
 | `-32602` | A param is wrong. The message names it. |
-| `-32000` | The call failed, for example because of a foreign mount at `dst`, `umount` for a `dst` that is not served or holds a pet view, or a `bind` check. |
+| `-32000` | The call failed, for example because of a foreign mount at `dst`, `umount` for a `dst` that is not served, or a `bind` check. |
 
 ### umount
 
-The method `umount` puts a served `dst` into the state that a reboot and a daemon start produce:
+The method `umount` puts a served cattle `dst` into the state that a reboot and a daemon start
+produce. It removes a pet:
 
 ```sh
 curl -s http://127.0.0.1:8742/api -d '{
@@ -113,13 +114,14 @@ curl -s http://127.0.0.1:8742/api -d '{
 }'
 ```
 
-- When `state.json` holds `dst`, the view changes in place to the restored view: every project
-  of `overlay.src` with only its overlay directories. The mount stays.
-- Otherwise, the daemon unmounts `dst`. Open files do not block the call.
+- When `state.json` holds a cattle item for `dst`, the view changes in place to the restored
+  view: every project of `overlay.src` with only its overlay directories. The mount stays.
+- When `state.json` holds a pet item for `dst`, the daemon removes the item and unmounts `dst`.
+  The pet does not come back after a daemon start.
+- Otherwise, the daemon unmounts `dst`.
 
-`umount` does not change `state.json`. For a `dst` that the daemon does not serve, or that holds
-a pet view, it fails with `-32000`. To free a pet `dst`, mount a cattle view without `overlay`
-there, then call `umount`.
+Open files do not block an unmount. For a cattle `dst`, `umount` does not change `state.json`.
+For a `dst` that the daemon does not serve, it fails with `-32000`.
 
 ### mounts
 
@@ -253,7 +255,7 @@ They refresh when their window gets focus, or with "File | Reload All from Disk"
 
 ## Restart
 
-After each successful `mount`, `bind`, and `unbind`, the daemon writes
+After each successful `mount`, `bind`, `unbind`, and pet `umount`, the daemon writes
 `<data-dir>/state.json`:
 
 ```json
@@ -283,7 +285,7 @@ After each successful `mount`, `bind`, and `unbind`, the daemon writes
 }
 ```
 
-`mounts` holds each cattle `dst` whose last `mount` had an `overlay`, and each pet `dst`. A
+`mounts` holds each cattle `dst` whose last `mount` had an `overlay`, and each pet `dst` until its `umount`. A
 cattle `mount` without `overlay` removes the `dst` from the file. A cattle item holds the
 `fallback` of its last `mount`, or `null`. A cattle item without `fallback` loads as `null`.
 `binds` holds each `dst` whose last call was a successful `bind`.

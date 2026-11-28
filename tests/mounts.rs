@@ -159,6 +159,16 @@ fn restored_view_after_umount() {
 }
 
 #[test]
+fn unmounted_pet_in_mounts() {
+    let tree = Tree::new();
+    let mut daemon = Daemon::start();
+    daemon.mount_ok(tree.pet_params("h1", "d"));
+    let reply = daemon.call("umount", json!({"dst": tree.path("d")}));
+    assert!(reply.get("error").is_none(), "{reply}");
+    assert_eq!(mounts(&daemon), json!([]));
+}
+
+#[test]
 fn unmounted_view() {
     let tree = Tree::new();
     let mut daemon = Daemon::start();

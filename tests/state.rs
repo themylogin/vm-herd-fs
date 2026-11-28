@@ -200,6 +200,17 @@ fn restart_with_a_pet() {
 }
 
 #[test]
+fn no_pet_after_a_restart() {
+    let tree = Tree::new();
+    let mut daemon = Daemon::start();
+    daemon.mount_ok(tree.pet_params("h1", "d"));
+    let reply = daemon.call("umount", json!({"dst": tree.path("d")}));
+    assert!(reply.get("error").is_none(), "{reply}");
+    daemon.restart();
+    assert!(!is_mount_point(&tree.path("d")));
+}
+
+#[test]
 fn restart_with_a_shared_pet() {
     let tree = Tree::new();
     let mut daemon = Daemon::start();

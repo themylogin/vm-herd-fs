@@ -52,14 +52,39 @@ fn pet_view() {
     let tree = Tree::new();
     let mut daemon = Daemon::start();
     daemon.mount_ok(tree.pet_params("h1", "d"));
-    let before = fs::read(daemon.data_dir().join("state.json")).unwrap();
     let reply = umount(&daemon, tree.path("d"));
-    assert_eq!(reply["error"]["code"], -32000, "{reply}");
-    assert!(is_mount_point(&tree.path("d")));
-    assert_eq!(names(&tree.path("d")), ["proj1", "proj3"]);
+    assert_eq!(reply["result"], Value::Null, "{reply}");
+    assert!(reply.get("error").is_none(), "{reply}");
+    assert!(!is_mount_point(&tree.path("d")));
+    let state: Value =
+        serde_json::from_slice(&fs::read(daemon.data_dir().join("state.json")).unwrap()).unwrap();
+    assert_eq!(state["mounts"], json!([]));
+}
+
+#[test]
+fn open_file_during_pet_umount() {
+    let tree = Tree::new();
+    let mut daemon = Daemon::start();
+    daemon.mount_ok(tree.pet_params("h1", "d"));
+    let mut open = fs::File::open(tree.path("d/proj1/main.py")).unwrap();
+    let reply = umount(&daemon, tree.path("d"));
+    assert!(reply.get("error").is_none(), "{reply}");
+    assert!(!is_mount_point(&tree.path("d")));
+    let mut content = String::new();
+    open.read_to_string(&mut content).unwrap();
+    assert_eq!(content, "h1 proj1\n");
+}
+
+#[test]
+fn mount_after_pet_umount() {
+    let tree = Tree::new();
+    let mut daemon = Daemon::start();
+    daemon.mount_ok(tree.pet_params("h1", "d"));
+    assert_eq!(umount(&daemon, tree.path("d"))["result"], Value::Null);
+    daemon.mount_ok(tree.pet_params("h2", "d"));
     assert_eq!(
-        fs::read(daemon.data_dir().join("state.json")).unwrap(),
-        before
+        fs::read_to_string(tree.path("d/proj1/main.py")).unwrap(),
+        "h2 proj1\n"
     );
 }
 
