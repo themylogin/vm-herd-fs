@@ -98,6 +98,13 @@ impl Config {
     fn project_stat(&self, name: &OsStr) -> Res<(Option<OwnedFd>, Stat)> {
         if let Some(backing) = self.project_backing(name) {
             let st = rustix::fs::fstat(&backing).map_err(sys)?;
+            if let Some(overlay) = &self.overlay {
+                ignore_exists(rustix::fs::mkdirat(
+                    &*overlay.src,
+                    name,
+                    Mode::from_raw_mode(0o755),
+                ))?;
+            }
             return Ok((Some(backing), st));
         }
         let overlay = self.overlay.as_ref().ok_or(Errno::ENOENT)?;

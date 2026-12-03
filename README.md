@@ -56,7 +56,7 @@ On success, the result is `null`.
 | `type` | `cattle` or `pet`. A cattle view is described below. A pet view shows `src` at `dst` with `squash` and nothing else: `overlay` and `fallback` must be absent or `null`. A pet comes back after a daemon start until `umount` removes it. |
 | `src` | The host directory. `dst` is a passthrough of it. Each directory in it is a project. |
 | `overlay` | `null`, or the store for IDE directories: `{"src", "directories"}`. Absent means `null`. |
-| `overlay.src` | Holds `<project>/<name>` for each project. Each directory in it is a project too. A project that `src` does not have shows as a read-only directory. |
+| `overlay.src` | Holds `<project>/<name>` for each project. Each directory in it is a project too. An access of `dst/<project>` creates `overlay.src/<project>` when it is missing, so the project stays listed after `umount` and a restart. A plain listing of `dst` creates nothing. A project that `src` does not have shows as a read-only directory. |
 | `overlay.directories` | Names such as `.idea`. `dst/<project>/<name>` shows `overlay.src/<project>/<name>` when it exists. A create of `dst/<project>/<name>` creates it there. The same names in `src` stay hidden and untouched. |
 | `fallback` | `null`, or the store for entries that a project lacks: `{"src"}`. Absent means `null`. Cattle only. |
 | `fallback.src` | Holds entries such as `.git`. Each entry shows in each project, as described below. |
@@ -115,7 +115,8 @@ curl -s http://127.0.0.1:8742/api -d '{
 ```
 
 - When `state.json` holds a cattle item for `dst`, the view changes in place to the restored
-  view: every project of `overlay.src` with only its overlay directories. The mount stays.
+  view: every project of `overlay.src` with only its overlay directories. Every project that a
+  process opened through the view is in `overlay.src`, so it stays listed. The mount stays.
 - When `state.json` holds a pet item for `dst`, the daemon removes the item and unmounts `dst`.
   The pet does not come back after a daemon start.
 - Otherwise, the daemon unmounts `dst`.
@@ -299,7 +300,8 @@ connected"), and the bind mounts stay and keep working. At the next start, the d
 binds each stored `binds` item again. A bind mount that is still there stays, and the daemon
 never adds a second one. Then the daemon detaches its earlier mount at each stored `dst` and
 mounts a view without `src`: every project of `overlay.src` shows with only its overlay
-directories and the fallback entries, and the root is read-only. For a pet item, it mounts the stored `src` at `dst`
+directories and the fallback entries, and the root is read-only. Every project that a process
+opened through the view before the stop is in `overlay.src`, so it stays listed. For a pet item, it mounts the stored `src` at `dst`
 again. The next `mount` call for that `dst` replaces the view in place. Only one daemon can run
 on a host.
 

@@ -107,6 +107,33 @@ fn back_to_the_restored_view() {
 }
 
 #[test]
+fn nfs_project_survives_umount() {
+    let tree = Tree::new();
+    let mut daemon = Daemon::start();
+    daemon.mount_ok(tree.params("h1", "d"));
+    fs::create_dir(tree.path("h1/proj4")).unwrap();
+    fs::write(tree.path("h1/proj4/main.py"), "new").unwrap();
+    assert_eq!(names(&tree.path("d/proj4")), ["main.py"]);
+    let reply = umount(&daemon, tree.path("d"));
+    assert_eq!(reply["result"], Value::Null, "{reply}");
+    assert_eq!(names(&tree.path("d")), ["proj1", "proj2", "proj3", "proj4"]);
+    assert!(names(&tree.path("d/proj4")).is_empty());
+}
+
+#[test]
+fn project_made_through_the_view_survives_umount() {
+    let tree = Tree::new();
+    let mut daemon = Daemon::start();
+    daemon.mount_ok(tree.params("h1", "d"));
+    fs::create_dir(tree.path("d/proj5")).unwrap();
+    assert!(names(&tree.path("overlay/proj5")).is_empty());
+    let reply = umount(&daemon, tree.path("d"));
+    assert_eq!(reply["result"], Value::Null, "{reply}");
+    assert_eq!(names(&tree.path("d")), ["proj1", "proj2", "proj3", "proj5"]);
+    assert!(names(&tree.path("d/proj5")).is_empty());
+}
+
+#[test]
 fn mount_after_umount() {
     let tree = Tree::new();
     let mut daemon = Daemon::start();

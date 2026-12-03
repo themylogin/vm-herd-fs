@@ -199,6 +199,65 @@ fn new_project_has_no_overlay_directory() {
     fs::create_dir(tree.path("h1/proj4")).unwrap();
     assert!(names(&tree.path("d/proj4")).is_empty());
     assert!(!tree.path("d/proj4/.idea").exists());
+    assert!(names(&tree.path("overlay/proj4")).is_empty());
+}
+
+#[test]
+fn lookup_creates_the_record() {
+    let (tree, _daemon) = mounted("h1");
+    fs::create_dir(tree.path("h1/proj4")).unwrap();
+    fs::metadata(tree.path("d/proj4")).unwrap();
+    let meta = fs::metadata(tree.path("overlay/proj4")).unwrap();
+    assert!(meta.is_dir());
+    assert_eq!(meta.permissions().mode() & 0o7777, 0o755);
+    assert!(names(&tree.path("h1/proj4")).is_empty());
+}
+
+#[test]
+fn root_listing_creates_nothing() {
+    let (tree, _daemon) = mounted("h1");
+    fs::create_dir(tree.path("h1/proj4")).unwrap();
+    assert_eq!(names(&tree.path("d")), ["proj1", "proj2", "proj3", "proj4"]);
+    assert!(!tree.path("overlay/proj4").exists());
+}
+
+#[test]
+fn existing_record_stays() {
+    let (tree, _daemon) = mounted("h1");
+    fs::metadata(tree.path("d/proj1")).unwrap();
+    assert_eq!(
+        fs::read_to_string(tree.path("overlay/proj1/.idea/workspace.xml")).unwrap(),
+        "proj1"
+    );
+}
+
+#[test]
+fn file_at_the_root_gets_no_record() {
+    let (tree, _daemon) = mounted("h1");
+    fs::write(tree.path("h1/notes.txt"), "").unwrap();
+    fs::metadata(tree.path("d/notes.txt")).unwrap();
+    assert!(!tree.path("overlay/notes.txt").exists());
+}
+
+#[test]
+fn pet_view_creates_no_record() {
+    let tree = Tree::new();
+    let mut daemon = Daemon::start();
+    daemon.mount_ok(tree.pet_params("h1", "d"));
+    fs::create_dir(tree.path("h1/proj4")).unwrap();
+    fs::metadata(tree.path("d/proj4")).unwrap();
+    assert!(!tree.path("overlay/proj4").exists());
+}
+
+#[test]
+fn view_without_overlay_creates_no_record() {
+    let tree = Tree::new();
+    let mut daemon = Daemon::start();
+    let mut params = tree.params("h1", "d");
+    params["overlay"] = json!(null);
+    daemon.mount_ok(params);
+    fs::create_dir(tree.path("h1/proj4")).unwrap();
+    fs::metadata(tree.path("d/proj4")).unwrap();
     assert!(!tree.path("overlay/proj4").exists());
 }
 
